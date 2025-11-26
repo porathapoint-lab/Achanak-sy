@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Custom Video Player — Left / Right / Smile</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#6ee7b7;
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.04);
+      --radius:12px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#071027 0%, #071833 100%);
+      color:#e6eef6;
+      display:flex;
+      min-height:100vh;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    .player {
+      width:100%;
+      max-width:920px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+
+    .video-area {
+      position:relative;
+      background: #000;
+      aspect-ratio: 16/9;
+      min-height:300px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    video{
+      width:100%;
+      height:100%;
+      display:block;
+      object-fit:contain;
+      background:#000;
+    }
+
+    .smile-overlay {
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%) scale(0.95);
+      font-size:5.2rem;
+      pointer-events:none;
+      opacity:0;
+      transition:opacity .25s ease, transform .35s cubic-bezier(.2,.9,.2,1);
+      text-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+      mix-blend-mode:screen;
+    }
+    .smile-overlay.show{
+      opacity:1;
+      transform:translate(-50%,-50%) scale(1);
+      animation: floatSmile 2.2s ease-in-out;
+    }
+    @keyframes floatSmile{
+      0%{ transform:translate(-50%,-60%) scale(0.9); }
+      50%{ transform:translate(-50%,-50%) scale(1.08); }
+      100%{ transform:translate(-50%,-40%) scale(1); opacity:0; }
+    }
+
+    .controls {
+      padding:14px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+    }
+
+    .left-block {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .btn {
+      appearance:none;
+      border:1px solid rgba(255,255,255,0.06);
+      background:var(--glass);
+      color:var(--accent);
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      transition:transform .12s ease, background .12s ease;
+      user-select:none;
+    }
+    .btn:active{ transform:translateY(1px) scale(.997); }
+    .btn.secondary{
+      color:var(--muted);
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.02);
+      font-weight:600;
+    }
+
+    .btn.big{
+      padding:12px 18px;
+      font-size:1rem;
+    }
+
+    .right-block{
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+
+    .progress {
+      width:420px;
+      max-width:55%;
+      height:8px;
+      background:rgba(255,255,255,0.04);
+      border-radius:999px;
+      overflow:hidden;
+      position:relative;
+    }
+    .progress .bar{
+      height:100%;
+      width:0%;
+      background:linear-gradient(90deg,var(--accent), #34d399);
+      transition:width .08s linear;
+    }
+    .time {
+      font-size:0.9rem;
+      color:var(--muted);
+      min-width:70px;
+      text-align:right;
+    }
+
+    .file-loader {
+      display:flex;
+      gap:8px;
+      align-items:center;
+      color:var(--muted);
+      font-size:0.9rem;
+    }
+    input[type="file"]{display:none}
+
+    @media (max-width:640px){
+      .progress{ display:none; }
+    }
+
+    .hint {
+      font-size:0.8rem;
+      color:var(--muted);
+      padding:10px 14px 18px;
+      border-top:1px solid rgba(255,255,255,0.02);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="player" role="application" aria-label="Custom video player">
+    <div class="video-area" id="videoArea">
+      <video id="video" preload="metadata" tabindex="0" aria-label="Video">
+        Your browser does not support HTML5 video.
+      </video>
+      <div id="smile" class="smile-overlay" aria-hidden="true">😊</div>
+    </div>
+
+    <div class="controls">
+      <div class="left-block">
+        <label class="file-loader" title="Load a local video file">
+          <button class="btn secondary" id="loadBtn" type="button">Load video</button>
+          <input id="fileInput" type="file" accept="video/*" />
+        </label>
+
+        <button class="btn" id="leftBtn" title="Seek backward 5 seconds">← Left</button>
+        <button class="btn" id="rightBtn" title="Seek forward 5 seconds">Right →</button>
+
+        <button class="btn big" id="smileBtn" title="Show smile overlay and toggle play">😊 Smile Video</button>
+      </div>
+
+      <div class="right-block">
+        <div class="progress" aria-hidden="true" id="progress">
+          <div class="bar" id="bar"></div>
+        </div>
+        <div class="time" id="timecode">00:00 / 00:00</div>
+      </div>
+    </div>
+
+    <div class="hint" id="hint">
+      Tip: Load a local MP4 or drag a video into the player. Use Left/Right to seek ±5s. Press Smile button to show animation.
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+    const smileBtn = document.getElementById('smileBtn');
+    const smile = document.getElementById('smile');
+    const timecode = document.getElementById('timecode');
+    const bar = document.getElementById('bar');
+    const progress = document.getElementById('progress');
+    const fileInput = document.getElementById('fileInput');
+    const loadBtn = document.getElementById('loadBtn');
+    const videoArea = document.getElementById('videoArea');
+
+    function formatTime(s) {
+      if (!isFinite(s)) return '00:00';
+      s = Math.floor(s);
+      const ss = s % 60;
+      const mm = Math.floor(s / 60) % 60;
+      const hh = Math.floor(s / 3600);
+      return (hh ? String(hh).padStart(2,'0') + ':' : '') + String(mm).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
+    }
+
+    function updateProgress() {
+      const dur = video.duration || 0;
+      const cur = video.currentTime || 0;
+      timecode.textContent = formatTime(cur) + " / " + formatTime(dur);
+      const pct = dur ? Math.max(0, Math.min(1, cur / dur)) * 100 : 0;
+      bar.style.width = pct + '%';
+    }
+
+    function seekBy(seconds) {
+      if (!isFinite(video.duration)) return;
+      let target = video.currentTime + seconds;
+      if (target < 0) target = 0;
+      if (target > video.duration) target = video.duration;
+      video.currentTime = target;
+      updateProgress();
+    }
+
+    leftBtn.addEventListener('click', () => { seekBy(-5); video.play(); });
+    rightBtn.addEventListener('click', () => { seekBy(5); video.play(); });
+
+    smileBtn.addEventListener('click', () => {
+      smile.classList.remove('show');
+      void smile.offsetWidth;
+      smile.classList.add('show');
+      if (video.paused) video.play().catch(()=>{});
+      setTimeout(() => smile.classList.remove('show'), 2400);
+    });
+
+    progress.addEventListener('click', (e) => {
+      const rect = progress.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const pct = Math.max(0, Math.min(1, x / rect.width));
+      if (isFinite(video.duration)) {
+        video.currentTime = pct * video.duration;
+        updateProgress();
+      }
+    });
+
+    video.addEventListener('timeupdate', updateProgress);
+    video.addEventListener('durationchange', updateProgress);
+    video.addEventListener('loadedmetadata', updateProgress);
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); seekBy(-5); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); seekBy(5); }
+      if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+      if (e.key.toLowerCase() === 's') { e.preventDefault(); smileBtn.click(); }
+    });
+
+    loadBtn.addEventListener('click', ()=> fileInput.click());
+    fileInput.addEventListener('change', (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      while (video.firstChild) video.removeChild(video.firstChild);
+      const s = document.createElement('source');
+      s.src = url;
+      s.type = f.type || 'video/mp4';
+      video.appendChild(s);
+      video.load();
+      video.play().catch(()=>{});
+    });
+
+    ['dragenter','dragover'].forEach(ev => {
+      videoArea.addEventListener(ev, (e) => {
+        e.preventDefault();
+        videoArea.style.outline = '3px dashed rgba(255,255,255,0.06)';
+      });
+    });
+    ['dragleave','drop'].forEach(ev => {
+      videoArea.addEventListener(ev, (e) => {
+        e.preventDefault();
+        videoArea.style.outline = 'none';
+      });
+    });
+    videoArea.addEventListener('drop', (e) => {
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      while (video.firstChild) video.removeChild(video.firstChild);
+      const s = document.createElement('source');
+      s.src = url;
+      s.type = f.type || 'video/mp4';
+      video.appendChild(s);
+      video.load();
+      video.play().catch(()=>{});
+    });
+
+    updateProgress();
+  </script>
+</body>
+</html>
